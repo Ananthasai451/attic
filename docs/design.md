@@ -51,14 +51,14 @@ Telegram hard limits (non-Premium) that shape the format:
 attic/                one TypeScript repo, Bun for tooling
   core/    format: crypto, block math, record (de)serialisation, Telegram helpers (shared)
   cli/     init, login, put, ls, get, mv, rm, verify, gc, share, passwd  → Bun binaries (win/linux/mac)
-  web/     static web app: login, list, stream, view photos, download   → GitHub Pages
+  web/     static web app: login, list, stream, view photos, download   → Cloudflare Pages
   docs/
 ```
 
 - Telegram client: **GramJS** in both CLI (Node/Bun) and browser (WebSocket transport).
 - `core/` is the only place the format exists. CLI and web import it; they can never disagree.
 - Releases: GitHub Actions on tag → `bun build --compile` for windows-x64, linux-x64, darwin-arm64/x64 →
-  GitHub Release assets. Pages deploy of `web/` from the same workflow.
+  GitHub Release assets. Cloudflare Pages builds `web/` on every push to main.
 
 ## 4. Telegram layout
 
@@ -216,7 +216,7 @@ block → decrypt → positional write into `dest.part`. A done-blocks bitmap in
 completion. Connections go to the **DC that holds the file** (exported auth), not the home DC.
 
 ### 8.2 Web app
-Static web app on GitHub Pages. All Telegram traffic and decryption happen on the device. The vault
+Static web app on Cloudflare Pages, on an origin of its own (`*.pages.dev`). All Telegram traffic and decryption happen on the device. The vault
 is `ts` unless the URL has `?vault=V`.
 
 **api_id / api_hash:** injected at build time from the GitHub Actions secrets `VITE_API_ID` and `VITE_API_HASH`, so they never sit in the repo
@@ -349,7 +349,7 @@ Passphrase prompted each run, or `TS_PASSPHRASE` env; `passwd` reads the new one
 | M1 Core | `core/` format + test vectors (`core/vectors.json`). | Output matches the vectors. |
 | M2 CLI | init, login, put (resume), ls, get (resume). | 20 GB round-trip, SHA-256 equal; kill-and-resume works mid-upload. |
 | M3 Web | list + stream with read-ahead/cache. | 1080p plays without buffering on all three devices. |
-| M4 Finish | browser download, mv, rm, verify, gc, share, passwd, Actions release + Pages deploy. | Fresh Windows/Linux machine: download release binary → upload works. |
+| M4 Finish | browser download, mv, rm, verify, gc, share, passwd, Actions release + Cloudflare Pages deploy. | Fresh Windows/Linux machine: download release binary → upload works. |
 
 ## 14. Open questions
 

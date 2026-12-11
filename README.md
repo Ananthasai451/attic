@@ -42,6 +42,16 @@ VITE_API_HASH=your_api_hash
 
 Then run `bun run web` and open http://localhost:5173. Sign in with Telegram once, enter your passphrase, and pick something to watch.
 
+## Putting it online
+
+The web app is a static site, so any static host works. On Cloudflare Pages, connect this repo and use:
+
+- Build command: `bun install --frozen-lockfile && bun run --cwd web build`
+- Output directory: `web/dist`
+- Environment variables: `VITE_API_ID`, `VITE_API_HASH`, and `BUN_VERSION` = `1.4.5`
+
+Give it a site of its own (like `something.pages.dev`), not a folder on a domain shared with other sites, because your Telegram sign-in is stored per site.
+
 ## Sharing
 
 `bun run attic share add @username` lets someone else view your vault. Send them the passphrase yourself, in person or over a call. `share rm` takes it away again.

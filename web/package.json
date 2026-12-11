@@ -2,7 +2,7 @@
   "name": "@attic/web",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite" },
+  "scripts": { "dev": "vite", "build": "vite build" },
   "dependencies": {
     "@attic/core": "workspace:*",
     "telegram": "2.26.22"
