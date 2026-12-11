@@ -2,71 +2,125 @@
 
 Store your photos and videos in your own Telegram account, encrypted on your computer before upload. Watch them in a browser or download them back.
 
-## What you need
+Works on Mac, Windows and Linux.
 
-- [Bun](https://bun.sh)
-- A Telegram account
-- An `api_id` and `api_hash`, which you get for free at [my.telegram.org](https://my.telegram.org) under "API development tools"
+## 1. Install the tools (once per computer)
 
-## Getting started
+**Git**, to download Attic:
+- Mac: open Terminal and run `git --version`. If it isn't installed, macOS offers to install it.
+- Windows: install from [git-scm.com](https://git-scm.com/download/win) with the default options.
+
+**Bun**, which runs Attic:
+- Mac / Linux, in Terminal: `curl -fsSL https://bun.sh/install | bash`
+- Windows, in PowerShell: `powershell -c "irm bun.sh/install.ps1 | iex"`
+
+Close the terminal and open a new one afterwards, so it finds `git` and `bun`.
+
+## 2. Download Attic (once per computer)
 
 ```
+git clone https://github.com/Ananthasai451/attic
+cd attic
 bun install
+```
+
+Every command below is run from inside this `attic` folder. Next time you open a terminal, go back into it first: `cd attic`.
+
+To get updates later: `git pull`, then `bun install`.
+
+## 3. Get your Telegram API keys (once)
+
+1. Go to [my.telegram.org](https://my.telegram.org) and log in with your phone number.
+2. Open **API development tools** and create an app. Any name works.
+3. Keep the page open: you need the **api_id** (a number) and **api_hash** (a long code) in the next step.
+
+## 4. Sign in to Telegram (once per computer)
+
+```
 bun run attic login
+```
+
+It asks for your api_id, api_hash, your phone number (with country code, like `+91…`), the code Telegram sends to your Telegram app, and your Telegram password if you set one.
+
+## 5. Create your vault (only once, ever)
+
+Skip this step if you already created a vault on another computer. Your vault lives in Telegram, so every computer you sign in on sees it.
+
+```
 bun run attic init
 ```
 
-`login` asks for your api_id, api_hash, phone number and the code Telegram sends you. `init` creates your vault and asks you to pick a passphrase.
+It creates two private channels in your Telegram and asks you to choose a **passphrase** (at least 12 characters).
 
-**Write the passphrase down somewhere safe.** It isn't stored anywhere, and if you lose it your files can't be opened again. Nobody can reset it for you.
+**Save the passphrase in a password manager.** It isn't stored anywhere. If you lose it, your files can never be opened again, and nobody can reset it.
 
-## Everyday use
+If it says Telegram is limiting you ("FLOOD"), wait a few hours and run it again. It carries on where it stopped.
 
-```
-bun run attic put "Goa 2024"        upload a folder (or single files)
-bun run attic ls                    see what's in there
-bun run attic get IMG_0910.MOV      download one back
-bun run attic --help                everything else
-```
-
-Uploads and downloads pick up where they left off if your internet drops or you close the window.
-
-## Watching in a browser
-
-Create `web/.env.local` with your two values:
+## 6. Upload
 
 ```
-VITE_API_ID=12345
-VITE_API_HASH=your_api_hash
+bun run attic put "C:\Users\you\Videos\Goa 2024"
 ```
 
-Then run `bun run web` and open http://localhost:5173. Sign in with Telegram once, enter your passphrase, and pick something to watch.
+Give it a folder (everything inside it, including subfolders) or single files. On Mac a path looks like `"/Users/you/Movies/Goa 2024"`. Tip: drag the folder onto the terminal window to paste its path.
 
-## Putting it online
+It asks for your passphrase each time. To type it only once per terminal window:
+- Mac / Linux: `export TS_PASSPHRASE="your passphrase"`
+- Windows: `$env:TS_PASSPHRASE = "your passphrase"`
 
-The web app is a static site, so any static host works. On Cloudflare Pages, connect this repo and use:
+Big uploads take a while. You can stop at any time (Ctrl+C or close the window); running the same command again carries on, and files already uploaded are skipped.
+
+## 7. See and download
+
+```
+bun run attic ls
+```
+
+lists everything with a short id in front, for example `5c787d66  843.9 MiB  2026-12-08  Goa 2024/beach.mov`. To download one, use its id or its full name:
+
+```
+bun run attic get 5c787d66
+```
+
+`bun run attic --help` shows everything else: rename, move, delete, check a file, change the passphrase.
+
+## 8. Watch in a browser
+
+If someone already hosts Attic for you, open their link, sign in with Telegram once, and enter your passphrase. Tick **Keep me unlocked on this device** so you don't have to type it every time.
+
+To run it on your own computer instead:
+1. Create a file `web/.env.local` with your keys from step 3:
+   ```
+   VITE_API_ID=12345
+   VITE_API_HASH=your_api_hash
+   ```
+2. Run `bun run web` and open http://localhost:5173.
+
+## Sharing with someone
+
+```
+bun run attic share add @their_telegram_username
+```
+
+They can then watch everything (but not change it). Give them the passphrase yourself, in person or on a call. To take it away: `bun run attic share rm @their_telegram_username`.
+
+## Putting the web app online
+
+The web app is a static site. On [Cloudflare Pages](https://pages.cloudflare.com) (free): create a project from this GitHub repo with
 
 - Build command: `bun install --frozen-lockfile && bun run --cwd web build`
-- Output directory: `web/dist`
+- Build output directory: `web/dist`
 - Environment variables: `VITE_API_ID`, `VITE_API_HASH`, and `BUN_VERSION` = `1.4.5`
 
-Give it a site of its own (like `something.pages.dev`), not a folder on a domain shared with other sites, because your Telegram sign-in is stored per site.
-
-## Sharing
-
-`bun run attic share add @username` lets someone else view your vault. Send them the passphrase yourself, in person or over a call. `share rm` takes it away again.
-
-## Good to know
-
-- Videos from iPhones (HEVC) play in Safari, and in Chrome or Edge on most newer computers. If one won't play, download it instead.
-- Keep another copy of anything you can't afford to lose.
-- Works on Mac, Windows and Linux.
+Give it an address of its own (like `something.pages.dev`), not a folder on a site shared with other projects, because your Telegram sign-in is stored per address.
 
 ## If something goes wrong
 
-- **"vault not found"**: you're signed in to a different Telegram account than the one you ran `init` with. Run `bun run attic login` again with the right one.
+- **"vault not found"**: this computer is signed in to a different Telegram account. Run `bun run attic login` again with the right one.
+- **"script not found attic"**: you're not inside the `attic` folder. Run `cd attic` first.
 - **Upload or download stopped**: run the same command again. It carries on from where it stopped.
-- **A video won't play in the browser**: your browser can't play that format. Use the download button and open it on your computer.
-- **Web page says "Something went wrong"**: reload the page. If it keeps happening, press F12 and look at the Console for the error.
-- **Forgot the passphrase**: there's no way back, sorry. That's the price of nobody else being able to open your files.
-- **Telegram says "too many tries" or "FLOOD"**: wait a few minutes and try again.
+- **A video won't play in the browser**: the browser can't play that format (often iPhone videos on older PCs). Use the download button and open it on your computer.
+- **Web page says "Something went wrong"**: reload the page. If it keeps happening, press F12 and look at the Console.
+- **Telegram says "too many tries" or "FLOOD"**: wait a few minutes (for `init`, a few hours) and try again.
+- **Forgot the passphrase**: there's no way back. That's the price of nobody else being able to open your files.
+- Keep another copy of anything you can't afford to lose.
