@@ -11,7 +11,7 @@ import {
   type Keys, type PartRef, type FileRecord,
 } from "@attic/core";
 import { CONFIG_DIR, UPLOADS, errText, log, retry, runPool, writePrivate, type Pool, type Vault } from "./tg.ts";
-import { fetchEncBlock, partLocations, readBlock, type PartLoc } from "@attic/core/telegram.ts";
+import { fetchEncBlock, partLocations, readBlock, retry as coreRetry, type PartLoc } from "@attic/core/telegram.ts";
 
 const MiB = 1048576;
 
@@ -53,6 +53,9 @@ function saver(write: () => void) {
   };
 }
 
+let retries = 0;
+const quiet = () => { retries++; };
+
 function progress(total: number) {
   const t0 = performance.now();
   let done = 0, moved = 0, last = 0, note = "";
@@ -60,7 +63,7 @@ function progress(total: number) {
     const s = (performance.now() - t0) / 1000, rate = moved / MiB / Math.max(s, 0.001);
     const eta = rate > 0 ? Math.round((total - done) / MiB / rate) : 0;
     process.stdout.write(`\r\x1b[K${note}  ${((done / total) * 100).toFixed(1)}%  ${(done / MiB).toFixed(0)}/${(total / MiB).toFixed(0)} MiB` +
-      `  ${rate.toFixed(2)} MB/s  ETA ${Math.floor(eta / 60)}m${String(eta % 60).padStart(2, "0")}s`);
+      `  ${rate.toFixed(2)} MB/s  ETA ${Math.floor(eta / 60)}m${String(eta % 60).padStart(2, "0")}s` + (retries ? `  (${retries} retried)` : ""));
   };
   return {
     set: (n: number, label?: string) => { done = n; if (label !== undefined) note = label; draw(); },
@@ -191,12 +194,12 @@ export async function putFile(pool: Pool, v: Vault, keys: Keys, src: string, nam
           const enc = await encryptBlock(key, fileId, p, i, plain);
           for (let h = 0; h * PIECE < enc.length; h++) {
             const piece = Buffer.from(enc.buffer, enc.byteOffset + h * PIECE, Math.min(PIECE, enc.length - h * PIECE));
-            await retry(`part ${p + 1} block ${i}`, async () => {
+            await coreRetry(`part ${p + 1} block ${i}`, async () => {
               const ok = await c.invoke(new Api.upload.SaveBigFilePart({
                 fileId: bigInt(part.tgId), filePart: i * (ENC_BLOCK / PIECE) + h, fileTotalParts: pieces, bytes: piece,
               }));
               if (!ok) throw new Error("saveBigFilePart refused");
-            });
+            }, undefined, quiet);
           }
           bits.set(m, i);
           part.done = m.toBase64();
@@ -281,7 +284,7 @@ async function readBlocks(pool: Pool, v: Vault, keys: Keys, rec: FileRecord, blo
   const fileId = Uint8Array.fromHex(rec.fileId), key = await keys.file(fileId);
   await runPool(pool, inflight, blocks, async (c, b) => {
     const { part, blockInPart, encOffset } = blockPos(b, rec.blocksPerPart);
-    const plain = await readBlock(() => fetchBlock(c, part, encOffset), key, fileId, part, blockInPart, log);
+    const plain = await readBlock(() => fetchBlock(c, part, encOffset), key, fileId, part, blockInPart, quiet);
     if (plain.length !== plainBlockLen(rec.size, b)) throw new Error(`${rec.name}: block ${b} has the wrong length`);
     await use(b, plain);
   });
