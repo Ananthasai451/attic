@@ -1,0 +1,11 @@
+{
+  "name": "@attic/cli",
+  "private": true,
+  "type": "module",
+  "bin": { "attic": "main.ts" },
+  "dependencies": {
+    "@attic/core": "workspace:*",
+    "big-integer": "^1.6.52",
+    "telegram": "2.26.22"
+  }
+}

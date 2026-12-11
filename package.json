@@ -1,0 +1,17 @@
+{
+  "name": "attic",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "core",
+    "cli",
+    "web"
+  ],
+  "scripts": {
+    "attic": "bun cli/main.ts",
+    "web": "bun run --cwd web dev"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

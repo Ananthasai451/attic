@@ -1,0 +1,14 @@
+{
+  "name": "@attic/web",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite" },
+  "dependencies": {
+    "@attic/core": "workspace:*",
+    "telegram": "2.26.22"
+  },
+  "devDependencies": {
+    "vite": "^5.4.12",
+    "vite-plugin-node-polyfills": "^0.22.0"
+  }
+}

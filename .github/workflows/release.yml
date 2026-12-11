@@ -1,0 +1,42 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.4.5" }
+      - run: bun install --frozen-lockfile
+      - name: build binaries
+        run: |
+          for t in windows-x64 linux-x64 darwin-arm64 darwin-x64; do
+            ext=""; [ "$t" = windows-x64 ] && ext=".exe"
+            bun build cli/main.ts --compile --target=bun-$t --outfile "dist/attic-$t$ext"
+          done
+      - name: smoke test (the binary must at least start and load GramJS)
+        run: dist/attic-linux-x64 --help
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
+
+  web:
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.4.5" }
+      - run: bun install --frozen-lockfile
+      - run: cd web && bunx vite build
+        env:
+          VITE_API_ID: ${{ secrets.VITE_API_ID }}
+          VITE_API_HASH: ${{ secrets.VITE_API_HASH }}
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web/dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4

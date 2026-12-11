@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#161618">
+  <meta name="description" content="Your private photos and videos on any device.">
+  <title>Attic</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234aa8ff'/%3E%3Cstop offset='1' stop-color='%230a6fe0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M26 20v24l19-12z' fill='white'/%3E%3C/svg%3E">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" fill="currentColor"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M8 4.5v15M16 4.5v15M4 9h4M4 15h4M16 9h4M16 15h4"/></g></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="4.5" width="16" height="15" rx="2.5"/><circle cx="9.5" cy="9.5" r="1.6"/><path d="m4.5 17 4.5-4.5 3.5 3.5 2.5-2.5 4.5 4.5"/></g></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v10.5M7.5 10.5 12 15l4.5-4.5"/><path d="M5 16.5v1.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-1.5"/></g></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6.5 5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+  <canvas id="ambient" width="32" height="18" aria-hidden="true"></canvas>
+
+  <main class="sheet" id="sheet" aria-labelledby="sheetTitle">
+    <div class="app-icon" aria-hidden="true"><svg><use href="#i-play"/></svg></div>
+    <h1 id="sheetTitle">Attic</h1>
+    <p class="hint" id="sheetHint" hidden></p>
+    <form id="ask" hidden>
+      <label id="askLabel" for="askInput"></label>
+      <input id="askInput" autocomplete="off" required>
+      <label class="check" id="remember" hidden><input type="checkbox" id="rememberBox"> Keep me unlocked on this device</label>
+      <button class="btn primary" id="askButton">Continue</button>
+    </form>
+    <p class="status busy" data-status role="status" aria-live="polite">Loading…</p>
+  </main>
+
+  <div class="window" id="app" hidden>
+    <header class="toolbar">
+      <div class="title">
+        <span class="app-icon small" aria-hidden="true"><svg><use href="#i-play"/></svg></span>
+        <strong>Attic</strong>
+      </div>
+      <button class="link" id="logout">Sign out</button>
+    </header>
+    <div class="split">
+      <nav class="sidebar" aria-label="Library">
+        <div id="list"></div>
+      </nav>
+      <section class="content" id="content">
+        <div class="empty" id="empty">
+          <svg class="i big" aria-hidden="true"><use href="#i-film"/></svg>
+          <h2>Choose a photo or video</h2>
+        </div>
+        <div class="player" id="player" hidden>
+          <div class="screen"><video id="video" controls playsinline></video><img id="photo" alt="" hidden></div>
+          <div class="info">
+            <div>
+              <h2 id="videoTitle"></h2>
+              <p class="meta" id="videoMeta"></p>
+            </div>
+            <button class="btn" id="downloadButton"><svg class="i"><use href="#i-download"/></svg>Save to this device</button>
+          </div>
+          <p class="note" id="note" hidden></p>
+          <p class="status" data-status role="status" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+  </div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
