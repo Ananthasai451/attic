@@ -53,8 +53,8 @@ function saver(write: () => void) {
   };
 }
 
-let retries = 0, redraw = () => {};
-const quiet = () => { retries++; redraw(); };
+let retries = 0, why = "", redraw = () => {};
+const quiet = (s: string) => { retries++; why = s; redraw(); };
 
 function progress(total: number) {
   const t0 = performance.now();
@@ -63,7 +63,7 @@ function progress(total: number) {
     const s = (performance.now() - t0) / 1000, rate = moved / MiB / Math.max(s, 0.001);
     const eta = rate > 0 ? Math.round((total - done) / MiB / rate) : 0;
     process.stdout.write(`\r\x1b[K${note}  ${((done / total) * 100).toFixed(1)}%  ${(done / MiB).toFixed(0)}/${(total / MiB).toFixed(0)} MiB` +
-      `  ${rate.toFixed(2)} MB/s  ETA ${Math.floor(eta / 60)}m${String(eta % 60).padStart(2, "0")}s` + (retries ? `  (${retries} retried)` : ""));
+      `  ${rate.toFixed(2)} MB/s  ETA ${Math.floor(eta / 60)}m${String(eta % 60).padStart(2, "0")}s` + (retries ? `  (${retries} retried, last: ${why})` : ""));
   };
   redraw = draw;
   return {
