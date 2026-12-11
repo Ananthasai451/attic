@@ -96,9 +96,9 @@ Give it a folder (everything inside it, including subfolders) or single files. O
   stores `Goa 2024/beach.mp4`. Use `/` for folders inside folders: `--folder "Trips/Goa 2024"`.
 - To give a single file a different name in Attic, add `--name` (your file on the computer stays as it is):
   ```
-  bun run attic put "C:\Users\you\Videos\03. Reception Ceremony_bFRhpq.mp4" --name "reception.mp4" --folder "marriage/our-wedding"
+  bun run attic put "C:\Users\you\Videos\VID_20240512_183012.mp4" --name "party.mp4" --folder "Family/2024"
   ```
-  stores `marriage/our-wedding/reception.mp4`.
+  stores `Family/2024/party.mp4`.
 - To move a file later without uploading again: `bun run attic mv "Goa 2024/beach.mp4" "Trips/"`. A path ending in `/` moves it into that folder; without the `/` it renames the file.
 
 It asks for your passphrase each time. To type it only once per terminal window:
