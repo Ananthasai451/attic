@@ -135,11 +135,19 @@ To run it on your own computer instead:
 
 ## Sharing with someone
 
-```
-bun run attic share add @their_telegram_username
-```
+Your vault is two private channels in your Telegram: `ts-index` (the list of files) and `ts-data` (the files themselves). Someone else can watch it once they are in **both** channels and know the passphrase. They use their own Telegram account; they don't need yours.
 
-They can then watch everything (but not change it). Give them the passphrase yourself, in person or on a call. To take it away: `bun run attic share rm @their_telegram_username`.
+**1. Add them**, either way:
+- From the terminal: `bun run attic share add @their_telegram_username`. If their privacy settings block it, it prints a one-time invite link to send them instead.
+- Or in the Telegram app: open `ts-index`, tap its name, then **Subscribers → Add Subscribers**. Do the same in `ts-data`. Add them as a subscriber, never as an admin.
+
+**2. Give them the passphrase** yourself, in person or on a call, not in a chat.
+
+**3. They open the web app**, sign in with their own Telegram, and enter the passphrase.
+
+They can watch and download everything in the vault, now and later, but can't add, change or delete anything. There is no sharing of single folders.
+
+**To take it away:** `bun run attic share rm @their_telegram_username` (or remove them from both channels in Telegram), then change the passphrase with `bun run attic passwd`, since they know the old one.
 
 ## Putting the web app online
 
