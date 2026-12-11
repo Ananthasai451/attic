@@ -8,7 +8,7 @@ Works on Mac, Windows and Linux.
 
 **Git**, to download Attic:
 - Mac: open Terminal and run `git --version`. If it isn't installed, macOS offers to install it.
-- Windows: install from [git-scm.com](https://git-scm.com/download/win) with the default options.
+- Windows: open PowerShell and run `winget install --id Git.Git -e`
 
 **Bun**, which runs Attic:
 - Mac / Linux, in Terminal: `curl -fsSL https://bun.sh/install | bash`
