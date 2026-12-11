@@ -69,7 +69,6 @@ body.ambient #ambient { opacity: 0.7; }
 }
 .btn:hover { filter: brightness(1.2); }
 .btn:active { transform: scale(0.97); }
-.btn:disabled { opacity: 0.45; cursor: default; filter: none; transform: none; }
 .btn.primary {
   color: #fff;
   background: linear-gradient(180deg, #3a9cff, var(--accent));

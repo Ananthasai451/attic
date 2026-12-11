@@ -19,18 +19,18 @@ export function plainBlockLen(size: number, b: number): number {
   return b < n - 1 ? PLAIN_BLOCK : size - b * PLAIN_BLOCK;
 }
 
-export function partCount(size: number, bpp = BLOCKS_PER_PART): number {
+export function partCount(size: number, bpp: number): number {
   return Math.ceil(blockCount(size) / bpp);
 }
 
-export function partBlocks(size: number, p: number, bpp = BLOCKS_PER_PART): { first: number; count: number } {
+export function partBlocks(size: number, p: number, bpp: number): { first: number; count: number } {
   const n = blockCount(size), parts = partCount(size, bpp);
   if (!Number.isInteger(p) || p < 0 || p >= parts) throw new RangeError(`part ${p} outside 0..${parts - 1}`);
   const first = p * bpp;
   return { first, count: Math.min(bpp, n - first) };
 }
 
-export function partSize(size: number, p: number, bpp = BLOCKS_PER_PART): number {
+export function partSize(size: number, p: number, bpp: number): number {
   const { first, count } = partBlocks(size, p, bpp);
   return (count - 1) * ENC_BLOCK + plainBlockLen(size, first + count - 1) + OVERHEAD;
 }
@@ -39,7 +39,7 @@ export function pieceCount(encSize: number): number {
   return Math.ceil(encSize / PIECE);
 }
 
-export function blockPos(b: number, bpp = BLOCKS_PER_PART): { part: number; blockInPart: number; encOffset: number } {
+export function blockPos(b: number, bpp: number): { part: number; blockInPart: number; encOffset: number } {
   const blockInPart = b % bpp;
   return { part: Math.floor(b / bpp), blockInPart, encOffset: blockInPart * ENC_BLOCK };
 }

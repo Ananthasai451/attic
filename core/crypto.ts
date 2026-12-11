@@ -71,8 +71,7 @@ async function wrap(master: Uint8Array, passphrase: string, dataChannel: string,
 
 export async function createVault(passphrase: string, dataChannel: string, o: WrapOpts & { master?: Uint8Array } = {}) {
   checkPassphrase(passphrase);
-  const master = o.master ?? randomBytes(32);
-  return { header: await wrap(master, passphrase, dataChannel, o), master };
+  return wrap(o.master ?? randomBytes(32), passphrase, dataChannel, o);
 }
 
 export async function unlockVault(h: Header, passphrase: string): Promise<Uint8Array> {
@@ -139,7 +138,7 @@ export async function decryptBlock(key: CryptoKey, fileId: Uint8Array, part: num
 }
 
 export type PartRef = { msg: number; size: number };
-export type VideoRecord = {
+export type FileRecord = {
   v: 1;
   fileId: string;
   name: string;
@@ -155,7 +154,7 @@ export type VideoRecord = {
 const RECORD_PREFIX = "tsr1 ";
 const RECORD_AAD = utf8.encode("ts record v1");
 
-function validateRecord(r: VideoRecord): void {
+function validateRecord(r: FileRecord): void {
   const fail = (why: string): never => { throw new Error(`invalid record ${r.fileId}: ${why}`); };
   if (r.v !== 1) fail("version");
   if (!/^[0-9a-f]{32}$/.test(r.fileId)) fail("fileId");
@@ -169,17 +168,17 @@ function validateRecord(r: VideoRecord): void {
   });
 }
 
-export async function encodeRecord(meta: CryptoKey, r: VideoRecord, nonce?: Uint8Array): Promise<string> {
+export async function encodeRecord(meta: CryptoKey, r: FileRecord, nonce?: Uint8Array): Promise<string> {
   validateRecord(r);
   const text = RECORD_PREFIX + (await seal(meta, utf8.encode(JSON.stringify(r)), RECORD_AAD, nonce)).toBase64();
   if (text.length > MAX_MESSAGE) throw new Error(`record too large for one message (${r.parts.length} parts)`);
   return text;
 }
 
-export async function decodeRecord(meta: CryptoKey, text: string): Promise<VideoRecord | null> {
+export async function decodeRecord(meta: CryptoKey, text: string): Promise<FileRecord | null> {
   if (!text.startsWith(RECORD_PREFIX)) return null;
   const json = fromUtf8.decode(await open(meta, Uint8Array.fromBase64(text.slice(RECORD_PREFIX.length)), RECORD_AAD));
-  const r = JSON.parse(json) as VideoRecord;
+  const r = JSON.parse(json) as FileRecord;
   validateRecord(r);
   return r;
 }

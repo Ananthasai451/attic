@@ -1,7 +1,7 @@
 import { Api } from "telegram";
 import {
   PLAIN_BLOCK, WrongPassphraseError, baseName, blockCount, blockPos, buildTree, concat, deriveKeys, unlockVault,
-  type Keys, type Tree, type VideoRecord,
+  type Keys, type Tree, type FileRecord,
 } from "@attic/core";
 import { errText, listRecords, openVault, partLocations, retry, type Entry, type PartLoc, type Vault } from "@attic/core/telegram.ts";
 import { newClient } from "./client.ts";
@@ -21,10 +21,7 @@ const status = (s: string, error = false) => {
     el.classList.toggle("busy", s.endsWith("…"));
   }
 };
-const log = (s: string) => {
-  const line = `${new Date().toTimeString().slice(0, 8)} ${s}`;
-  console.log(line);
-};
+const log = (s: string) => console.log(new Date().toTimeString().slice(0, 8), s);
 const crashed = (msg: string) => {
   log(`ERROR ${msg}`);
   if (!document.querySelector("[data-status].error")) status("Something went wrong. Reload the page to try again.", true);
@@ -126,6 +123,7 @@ $("logout").onclick = async () => {
 
 status("Loading…");
 const vault: Vault = await openVault(client, vaultName).catch(async (e) => {
+  if (!/not found/.test(errText(e))) throw e;
   await client.invoke(new Api.auth.LogOut()).catch(() => {});
   localStorage.removeItem("session");
   status("Your library isn’t on this Telegram account. Reload the page to sign in with a different one.", true);
@@ -154,26 +152,26 @@ $("remember").hidden = true;
 type Waiter = { resolve: (b: Uint8Array) => void; reject: (e: Error) => void };
 const waiting = new Map<number, Waiter>();
 let jobIds = 0;
-const stats = { bytes: 0, errors: 0 };
 
 const workers = Array.from({ length: WORKERS }, () => {
   const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   w.postMessage({ session });
   w.onmessage = (e: MessageEvent<Reply>) => {
     const r = e.data;
-    if ("log" in r) { stats.errors++; return log(r.log); }
+    if ("log" in r) return log(r.log);
     const p = waiting.get(r.id)!;
     waiting.delete(r.id);
-    if (r.plain) { stats.bytes += r.plain.byteLength; p.resolve(new Uint8Array(r.plain)); }
+    if (r.plain) p.resolve(new Uint8Array(r.plain));
     else p.reject(Object.assign(new Error(r.error), { stale: r.stale }));
   };
   return { w, active: 0 };
 });
 
-type Current = { rec: VideoRecord; key: CryptoKey; fileId: Uint8Array; locs: PartLoc[]; refreshing?: Promise<void> };
+type Current = { rec: FileRecord; key: CryptoKey; fileId: Uint8Array; locs: PartLoc[]; refreshing?: Promise<void> };
 let cur: Current | undefined;
+let lastDownload = 0;
 
-const partList = (rec: VideoRecord) => retry("part list", () => partLocations(client, vault, rec), 20_000, log);
+const partList = (rec: FileRecord) => retry("part list", () => partLocations(client, vault, rec), 20_000, log);
 
 async function fetchBlock(c: Current, b: number, w: Slot): Promise<Uint8Array> {
   const { part, blockInPart, encOffset } = blockPos(b, c.rec.blocksPerPart);
@@ -292,7 +290,6 @@ if (!navigator.serviceWorker.controller) {
   }
 }
 
-let lastDownload = 0;
 setInterval(() => { if (Date.now() - lastDownload < 30_000) navigator.serviceWorker.controller?.postMessage("keepalive"); }, 10_000);
 
 const video = $<HTMLVideoElement>("video");
@@ -363,7 +360,6 @@ async function play(e: Entry) {
   const c = await select(e);
   const n = blockCount(e.rec.size);
   if (isPhoto(e)) {
-    // ponytail: a photo loads whole into memory (the service worker serves 4 MB ranges, which <img> doesn't ask for)
     const blocks = await Promise.all(Array.from({ length: n }, (_, b) => getBlock(c, b, true)));
     if (shown !== e) return;
     photo.src = URL.createObjectURL(new Blob([concat(...blocks)], { type: e.rec.mime }));
@@ -442,8 +438,3 @@ $("sheet").hidden = true;
 $("app").hidden = false;
 status("");
 
-let prev = 0;
-setInterval(() => {
-  if (stats.bytes !== prev) console.log(`stats ${((stats.bytes - prev) / 1e6 / 2).toFixed(1)} MB/s, ${bytes(stats.bytes)} loaded, ${stats.errors} waits`);
-  prev = stats.bytes;
-}, 2000);

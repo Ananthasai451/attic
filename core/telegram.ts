@@ -1,7 +1,7 @@
 import { TelegramClient, Api, utils } from "telegram";
 import bigInt from "big-integer";
 import { ENC_BLOCK } from "./layout.ts";
-import { decodeRecord, decryptBlock, parseHeader, type Header, type Keys, type VideoRecord } from "./crypto.ts";
+import { decodeRecord, decryptBlock, parseHeader, type Header, type Keys, type FileRecord } from "./crypto.ts";
 
 export const errText = (e: any): string => e?.errorMessage ?? e?.message ?? String(e);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -17,7 +17,6 @@ export async function retry<T>(what: string, fn: () => Promise<T>, limitMs = 20_
     try {
       return await Promise.race([fn(), limit]);
     } catch (e: any) {
-      clearTimeout(timer);
       if (e?.code === 420 && typeof e.seconds === "number") {
         say(`${what}: ${errText(e)}, waiting ${e.seconds}s`);
         await sleep(e.seconds * 1000 + 500);
@@ -51,15 +50,14 @@ export async function openVault(client: TelegramClient, name: string): Promise<V
   const { byId, index } = await scanDialogs(client, name);
   if (!index) throw new Error(`vault "${name}" not found: run \`attic init\`, or ask the owner to share it`);
   const pinned = await client.getMessages(index, { filter: new Api.InputMessagesFilterPinned(), limit: 10 });
-  const msg = pinned.find((m) => parseHeader(m.message ?? ""));
-  const header = msg && parseHeader(msg.message);
-  if (!header) throw new Error(`"${name}-index" has no vault header pinned`);
+  const [msg, header] = pinned.map((m) => [m, parseHeader(m.message ?? "")] as const).find(([, h]) => h) ?? [];
+  if (!msg || !header) throw new Error(`"${name}-index" has no vault header pinned`);
   const data = byId.get(header.dataChannel);
   if (!data) throw new Error(`data channel of vault "${name}" not found (not a member?)`);
-  return { name, index, data, header, headerMsg: msg!.id, owner: !!(index.creator && data.creator) };
+  return { name, index, data, header, headerMsg: msg.id, owner: !!(index.creator && data.creator) };
 }
 
-export type Entry = { msg: number; dups: number[]; rec: VideoRecord };
+export type Entry = { msg: number; dups: number[]; rec: FileRecord };
 
 export async function listRecords(client: TelegramClient, v: Vault, keys: Keys, warn: (s: string) => void = console.warn,
   strict = false): Promise<Entry[]> {
@@ -81,7 +79,7 @@ export async function listRecords(client: TelegramClient, v: Vault, keys: Keys, 
 
 export type PartLoc = { dcId: number; id: string; accessHash: string; fileReference: Uint8Array };
 
-export async function partLocations(client: TelegramClient, v: Vault, rec: VideoRecord): Promise<PartLoc[]> {
+export async function partLocations(client: TelegramClient, v: Vault, rec: FileRecord): Promise<PartLoc[]> {
   const msgs = await client.getMessages(v.data, { ids: rec.parts.map((p) => p.msg) });
   return msgs.map((m, p) => {
     const doc = (m?.media as Api.MessageMediaDocument | undefined)?.document;

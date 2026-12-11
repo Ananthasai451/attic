@@ -11,9 +11,6 @@ export { errText, openVault, listRecords, type Vault, type Entry } from "@attic/
 export const CONFIG_DIR = process.platform === "win32"
   ? join(process.env.APPDATA ?? homedir(), "attic")
   : join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "attic");
-// ponytail: one-time move from the old name; delete once every machine has run once
-const OLD_DIR = join(dirname(CONFIG_DIR), "tele-storage");
-if (existsSync(OLD_DIR) && !existsSync(CONFIG_DIR)) renameSync(OLD_DIR, CONFIG_DIR);
 const CONFIG = join(CONFIG_DIR, "config.json");
 const SESSION = join(CONFIG_DIR, "session");
 export const UPLOADS = join(CONFIG_DIR, "uploads");
@@ -136,11 +133,12 @@ export async function initVault(client: TelegramClient, name: string) {
 
   const data = await createChannel(client, `${name}-data`, "Attic: encrypted file parts");
   const index = await createChannel(client, `${name}-index`, "Attic: encrypted index");
-  const { header } = await createVault(pass, utils.getPeerId(data));
-  const msg = await client.sendMessage(index, { message: encodeHeader(header) });
+  const header = await createVault(pass, utils.getPeerId(data));
+  const text = encodeHeader(header);
+  const msg = await client.sendMessage(index, { message: text });
   await client.pinMessage(index, msg, { notify: false });
   for (const ch of [index, data]) await client.invoke(new Api.messages.ToggleNoForwards({ peer: ch, enabled: true }));
-  saveHeader(name, encodeHeader(header));
+  saveHeader(name, text);
   console.log(`Vault "${name}" created: channels "${name}-index" and "${name}-data".`);
 }
 

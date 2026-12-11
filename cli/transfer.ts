@@ -8,12 +8,11 @@ import { dirname, join, resolve } from "node:path";
 import {
   ENC_BLOCK, PIECE, PLAIN_BLOCK, BLOCKS_PER_PART, blockCount, blockPos, encodeRecord, encryptBlock,
   partBlocks, partCaption, partCount, partFileName, partSize, pieceCount, plainBlockLen, randomBytes, baseName,
-  type Keys, type PartRef, type VideoRecord,
+  type Keys, type PartRef, type FileRecord,
 } from "@attic/core";
 import { CONFIG_DIR, UPLOADS, errText, log, retry, runPool, writePrivate, type Pool, type Vault } from "./tg.ts";
 import { fetchEncBlock, partLocations, readBlock, type PartLoc } from "@attic/core/telegram.ts";
 
-const randomLong = () => generateRandomLong().toString();
 const MiB = 1048576;
 
 const MIME: Record<string, string> = {
@@ -56,9 +55,7 @@ function saver(write: () => void) {
 
 function progress(total: number) {
   const t0 = performance.now();
-  let done = 0;
-  let moved = 0;
-  let last = 0, note = "";
+  let done = 0, moved = 0, last = 0, note = "";
   const draw = () => {
     const s = (performance.now() - t0) / 1000, rate = moved / MiB / Math.max(s, 0.001);
     const eta = rate > 0 ? Math.round((total - done) / MiB / rate) : 0;
@@ -97,16 +94,20 @@ type UpState = {
   open: Record<number, OpenPart>;
 };
 
+export function uploadStates(): [string, UpState][] {
+  if (!existsSync(UPLOADS)) return [];
+  return readdirSync(UPLOADS).filter((f) => f.endsWith(".json")).flatMap((f): [string, UpState][] => {
+    try { return [[join(UPLOADS, f), JSON.parse(readFileSync(join(UPLOADS, f), "utf8"))]]; } catch { return []; }
+  });
+}
+
 function upState(vault: string, path: string, name: string, bpp: number): UpState {
   const { size, mtimeMs: mtime } = statSync(path);
-  if (existsSync(UPLOADS))
-    for (const f of readdirSync(UPLOADS).filter((f) => f.endsWith(".json"))) {
-      let s: UpState;
-      try { s = JSON.parse(readFileSync(join(UPLOADS, f), "utf8")); } catch { continue; }
-      if (s.vault !== vault || s.path !== path) continue;
-      if (s.size === size && s.mtime === mtime && s.name === name && s.sent) return s;
-      rmSync(join(UPLOADS, f));
-    }
+  for (const [file, s] of uploadStates()) {
+    if (s.vault !== vault || s.path !== path) continue;
+    if (s.size === size && s.mtime === mtime && s.name === name && s.sent) return s;
+    rmSync(file);
+  }
   return {
     vault, path, size, mtime, name, fileId: randomBytes(16).toHex(), bpp, createdAt: new Date().toISOString(),
     sent: {}, open: {},
@@ -119,7 +120,7 @@ export async function putFile(pool: Pool, v: Vault, keys: Keys, src: string, nam
   const s = upState(v.name, path, name, o.bpp ?? BLOCKS_PER_PART);
   const { size, bpp } = s, fileId = Uint8Array.fromHex(s.fileId), key = await keys.file(fileId);
   const total = partCount(size, bpp);
-  const record = (parts: PartRef[]): VideoRecord => ({
+  const record = (parts: PartRef[]): FileRecord => ({
     v: 1, fileId: s.fileId, name, size, mime: MIME[ext(path)] ?? "application/octet-stream", createdAt: s.createdAt,
     uploadedFrom: hostname(), blockSize: PLAIN_BLOCK, blocksPerPart: bpp, parts,
   });
@@ -138,7 +139,7 @@ export async function putFile(pool: Pool, v: Vault, keys: Keys, src: string, nam
   const bitmap = (p: number) => {
     let m = maps.get(p);
     if (!m) {
-      const part = (s.open[p] ??= { tgId: randomLong(), done: "" });
+      const part = (s.open[p] ??= { tgId: generateRandomLong().toString(), done: "" });
       maps.set(p, (m = bits.from(part.done, partBlocks(size, p, bpp).count)));
     }
     return m;
@@ -258,7 +259,7 @@ async function sendPart(client: TelegramClient, v: Vault, fid: string, p: number
   }
 }
 
-async function readBlocks(pool: Pool, v: Vault, keys: Keys, rec: VideoRecord, blocks: number[], inflight: number,
+async function readBlocks(pool: Pool, v: Vault, keys: Keys, rec: FileRecord, blocks: number[], inflight: number,
   use: (b: number, plain: Uint8Array) => Promise<void> | void) {
   let locs: PartLoc[] = [];
   let refreshing: Promise<void> | undefined;
@@ -288,12 +289,12 @@ async function readBlocks(pool: Pool, v: Vault, keys: Keys, rec: VideoRecord, bl
 
 type DownState = { dest: string; done: string };
 
-export function safeFileName(name: string): string {
+function safeFileName(name: string): string {
   const s = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/, "") || "_";
   return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s) ? "_" + s : s;
 }
 
-export async function getFile(pool: Pool, v: Vault, keys: Keys, rec: VideoRecord, destArg: string | undefined, inflight: number) {
+export async function getFile(pool: Pool, v: Vault, keys: Keys, rec: FileRecord, destArg: string | undefined, inflight: number) {
   const fileName = safeFileName(baseName(rec.name));
   let dest = resolve(destArg ?? fileName);
   if (existsSync(dest) && statSync(dest).isDirectory()) dest = join(dest, fileName);
@@ -345,7 +346,7 @@ export async function getFile(pool: Pool, v: Vault, keys: Keys, rec: VideoRecord
   }
 }
 
-export async function verifyFile(pool: Pool, v: Vault, keys: Keys, rec: VideoRecord, inflight: number) {
+export async function verifyFile(pool: Pool, v: Vault, keys: Keys, rec: FileRecord, inflight: number) {
   const prog = progress(rec.size);
   prog.set(0, `verify ${rec.name}`);
   await readBlocks(pool, v, keys, rec, [...Array(blockCount(rec.size)).keys()], inflight, (_, plain) => prog.add(plain.length));

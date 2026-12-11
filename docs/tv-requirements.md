@@ -5,7 +5,7 @@ Main design: [design.md](design.md).
 
 ## Why this is separate
 
-The attic web app streams fine on Mac, iPhone Safari (11 MB/s) and Android Chrome (M0 spike).
+The Attic web app streams fine on Mac, iPhone Safari (11 MB/s) and Android Chrome.
 On the projector **no available browser can stream reliably**: one engine can't show HEVC, the other is
 too slow. Measured, not guessed (below).
 
@@ -15,7 +15,7 @@ too slow. Measured, not guessed (below).
 |---|---|
 | SoC | Amlogic (`txhd2`), 4 × Cortex-A53, running **32-bit** (armeabi-v7a), CPU has AES/PMULL/SHA instructions |
 | RAM | ~1 GB |
-| OS | Android 13 TV, Play Store disabled (vendor store instead); ADB on `192.168.1.6:5555` |
+| OS | Android 13 TV, Play Store disabled (vendor store instead) |
 | Video decoders | **Hardware HEVC** (`c2.amlogic.hevc.decoder`) and H.264 |
 | Built-in browser | none; system WebView 101 (Chromium, 2022, not upgradable) |
 | Native apps | YouTube, Nuvio stream smoothly (native TLS uses hardware AES; hardware decode) |
@@ -37,11 +37,7 @@ JavaScript. Throughput on the projector, single thread unless stated:
 | Projected streaming after M3 fixes (WebCrypto CTR + IGE in workers) | ~3–6 MB/s | ~1–2 MB/s |
 
 Need: ~1.6 MB/s for 1080p iPhone HEVC, ~5–6 MB/s for 4K. Other observations: PBKDF2 (600k) took 23 s;
-the page thread was blocked 1.5–2.4 s at a time; `prompt()` is blocked by TV browsers (fixed in the
-spike with an in-page form).
-
-Re-run the checks with the spike pages (served by `npm run dev` in `spike/`, HTTPS via a tunnel):
-`codecs.html` (codec + service-worker support), `aesbench.html` (crypto throughput), `/` (full stream test).
+the page thread was blocked 1.5–2.4 s at a time; `prompt()` is blocked by TV browsers (the web app uses an in-page form instead).
 
 ## What a browser must provide for attic to work on TV
 
@@ -56,7 +52,7 @@ Re-run the checks with the spike pages (served by `npm run dev` in `spike/`, HTT
 5. Web Workers (module workers), WebSocket (wss), IndexedDB, Cache/Storage APIs.
 6. Normal in-page forms and focus; must not block or loop on JS dialogs.
 7. D-pad usable `<video>` controls: play/pause, seek ±10 s, fullscreen.
-8. Runs within ~1 GB RAM alongside a 64 MiB decrypted-block cache.
+8. Runs within ~1 GB RAM alongside a 128 MiB decrypted-block cache.
 
 **Should**
 - Persist storage across restarts (Telegram session, remembered key) without clearing.
@@ -85,7 +81,7 @@ Re-run the checks with the spike pages (served by `npm run dev` in `spike/`, HTT
 
 ## Acceptance test (when this is picked up)
 
-On the projector, with IMG_0910.MOV (HEVC, 844 MB, 8.7 min):
+On the projector, with an iPhone HEVC video (about 850 MB, 9 min):
 - first frame ≤ 3 s after pressing play
 - no "buffering" during 5 min of continuous playback
 - seek to any point resumes ≤ 2 s

@@ -1,11 +1,10 @@
 import { Api, type TelegramClient } from "telegram";
 import bigInt from "big-integer";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import {
   baseName, changePassphrase, encodeHeader, encodeRecord, normalizePath, parsePartCaption, type Keys,
 } from "@attic/core";
-import { UPLOADS, ask, human, log, newPassphrase, saveHeader, type Entry, type Vault } from "./tg.ts";
+import { ask, human, log, newPassphrase, saveHeader, type Entry, type Vault } from "./tg.ts";
+import { uploadStates } from "./transfer.ts";
 
 async function confirm(question: string, yes: boolean) {
   if (yes) return;
@@ -35,11 +34,7 @@ const GC_AGE_S = 48 * 3600;
 
 export async function gc(client: TelegramClient, v: Vault, entries: Entry[], yes: boolean) {
   const used = new Set(entries.flatMap((e) => e.rec.parts.map((p) => p.msg)));
-  if (existsSync(UPLOADS)) for (const f of readdirSync(UPLOADS).filter((f) => f.endsWith(".json"))) {
-    let s: any;
-    try { s = JSON.parse(readFileSync(join(UPLOADS, f), "utf8")); } catch { continue; }
-    for (const p of Object.values<{ msg: number }>(s.sent ?? {})) used.add(p.msg);
-  }
+  for (const [, s] of uploadStates()) for (const p of Object.values(s.sent ?? {})) used.add(p.msg);
   const now = Date.now() / 1000, orphans: number[] = [];
   let bytes = 0, young = 0;
   for await (const m of client.iterMessages(v.data, {})) {
@@ -56,11 +51,16 @@ export async function gc(client: TelegramClient, v: Vault, entries: Entry[], yes
   log(`deleted ${orphans.length} orphan part(s)`);
 }
 
+async function userOf(client: TelegramClient, name: string) {
+  const u = await client.getEntity(name);
+  if (!(u instanceof Api.User)) throw new Error(`${name} is not a user`);
+  return u;
+}
+
 const who = (u: Api.User) => u.username ? `@${u.username}` : `${[u.firstName, u.lastName].filter(Boolean).join(" ")} (id ${u.id})`;
 
 export async function shareAdd(client: TelegramClient, v: Vault, user: string) {
-  const u = await client.getEntity(user);
-  if (!(u instanceof Api.User)) throw new Error(`${user} is not a user`);
+  const u = await userOf(client, user);
   for (const ch of [v.index, v.data]) {
     const r = await client.invoke(new Api.channels.InviteToChannel({ channel: ch, users: [u] }));
     if (!(r instanceof Api.messages.InvitedUsers && r.missingInvitees.length)) continue;
@@ -72,8 +72,7 @@ export async function shareAdd(client: TelegramClient, v: Vault, user: string) {
 }
 
 export async function shareRm(client: TelegramClient, v: Vault, user: string) {
-  const u = await client.getEntity(user);
-  if (!(u instanceof Api.User)) throw new Error(`${user} is not a user`);
+  const u = await userOf(client, user);
   for (const ch of [v.index, v.data]) {
     for (const viewMessages of [true, false]) {
       await client.invoke(new Api.channels.EditBanned({
@@ -105,7 +104,8 @@ export async function passwd(client: TelegramClient, v: Vault) {
   const old = process.env.TS_PASSPHRASE?.trim() ?? (await ask("Current passphrase: ", true));
   const next = await newPassphrase(process.env.TS_NEW_PASSPHRASE?.trim(), "Repeat new passphrase: ");
   const header = await changePassphrase(v.header, old, next);
-  await client.editMessage(v.index, { message: v.headerMsg, text: encodeHeader(header) });
-  saveHeader(v.name, encodeHeader(header));
+  const text = encodeHeader(header);
+  await client.editMessage(v.index, { message: v.headerMsg, text });
+  saveHeader(v.name, text);
   log(`passphrase of "${v.name}" changed. Tell your viewers the new one.`);
 }
