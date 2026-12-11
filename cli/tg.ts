@@ -79,7 +79,7 @@ async function loadConfig(): Promise<Config> {
 
 function newClient(cfg: Config, session: string) {
   return new TelegramClient(new StringSession(session), cfg.apiId, cfg.apiHash, {
-    connectionRetries: Infinity, autoReconnect: true, floodSleepThreshold: 0, baseLogger: new Logger(LogLevel.ERROR),
+    connectionRetries: Infinity, autoReconnect: true, floodSleepThreshold: 0, baseLogger: new Logger(LogLevel.NONE),
   });
 }
 
