@@ -11,6 +11,7 @@ const csp = { name: "csp", apply: "build" as const,
 
 export default defineConfig({
   base: "./",
+  build: { target: "es2022" },
   plugins: [nodePolyfills(), csp],
   worker: { format: "es", plugins: () => [nodePolyfills()] },
   server: { host: true, allowedHosts: true },
