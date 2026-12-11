@@ -6,9 +6,9 @@ Works on Mac, Windows and Linux.
 
 ## 1. Install the tools (once per computer)
 
-**Git**, to download Attic:
+**Git** (optional: only needed for option A in step 2):
 - Mac: open Terminal and run `git --version`. If it isn't installed, macOS offers to install it.
-- Windows: open PowerShell and run `winget install --id Git.Git -e`
+- Windows: open PowerShell and run `winget install --id Git.Git -e` (a large install, several minutes)
 
 **Bun**, which runs Attic:
 - Mac / Linux, in Terminal: `curl -fsSL https://bun.sh/install | bash`
@@ -18,15 +18,35 @@ Close the terminal and open a new one afterwards, so it finds `git` and `bun`.
 
 ## 2. Download Attic (once per computer)
 
+**Option A, with Git** (easy updates later):
 ```
 git clone https://github.com/Ananthasai451/attic
 cd attic
 bun install
 ```
+To update later: `git pull`, then `bun install`.
+
+**Option B, without Git** (download a zip):
+
+Windows, in PowerShell:
+```powershell
+irm https://github.com/Ananthasai451/attic/archive/refs/heads/main.zip -OutFile attic.zip
+Expand-Archive attic.zip .
+Rename-Item attic-main attic
+cd attic
+bun install
+```
+
+Mac / Linux, in Terminal:
+```
+curl -L -o attic.zip https://github.com/Ananthasai451/attic/archive/refs/heads/main.zip
+unzip attic.zip && mv attic-main attic
+cd attic
+bun install
+```
+To update later: download the zip again into a fresh folder. Your sign-in and settings are stored outside this folder, so nothing is lost.
 
 Every command below is run from inside this `attic` folder. Next time you open a terminal, go back into it first: `cd attic`.
-
-To get updates later: `git pull`, then `bun install`.
 
 ## 3. Get your Telegram API keys (once)
 
