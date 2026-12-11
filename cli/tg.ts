@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkPassphrase, createVault, deriveKeys, encodeHeader, unlockVault, type Keys } from "@attic/core";
-import { retry as coreRetry, scanDialogs, type Vault } from "@attic/core/telegram.ts";
+import { retry as coreRetry, errText, scanDialogs, type Vault } from "@attic/core/telegram.ts";
 export { errText, openVault, listRecords, type Vault, type Entry } from "@attic/core/telegram.ts";
 
 export const CONFIG_DIR = process.platform === "win32"
@@ -121,8 +121,15 @@ export async function runPool<T>(pool: Pool, inflight: number, items: T[], job: 
 export const retry = <T>(what: string, fn: () => Promise<T>, limitMs?: number) => coreRetry(what, fn, limitMs, log);
 
 async function createChannel(client: TelegramClient, title: string, about: string): Promise<Api.Channel> {
-  const r = (await client.invoke(new Api.channels.CreateChannel({ title, about, broadcast: true }))) as Api.Updates;
-  return r.chats[0] as Api.Channel;
+  for await (const d of client.iterDialogs({}))
+    if (d.entity instanceof Api.Channel && d.entity.creator && d.entity.title === title && (!d.message || d.message.className === "MessageService")) return d.entity;
+  try {
+    const r = (await client.invoke(new Api.channels.CreateChannel({ title, about, broadcast: true }))) as Api.Updates;
+    return r.chats[0] as Api.Channel;
+  } catch (e) {
+    if (/FLOOD/.test(errText(e))) throw new Error("Telegram limits how often an account can create channels. Try again in a few hours: init will pick up where it stopped.");
+    throw e;
+  }
 }
 
 export async function initVault(client: TelegramClient, name: string) {
