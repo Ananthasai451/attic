@@ -9,10 +9,13 @@ Works on Mac, Windows and Linux.
 **Git** (optional: only needed for option A in step 2):
 - Mac: open Terminal and run `git --version`. If it isn't installed, macOS offers to install it.
 - Windows: open PowerShell and run `winget install --id Git.Git -e` (a large install, several minutes)
+- Linux: `sudo apt install git` (Ubuntu / Debian), `sudo dnf install git` (Fedora), `sudo pacman -S git` (Arch)
 
 **Bun**, which runs Attic:
 - Mac / Linux, in Terminal: `curl -fsSL https://bun.sh/install | bash`
 - Windows, in PowerShell: `powershell -c "irm bun.sh/install.ps1 | iex"`
+
+On Linux, Bun's installer and option B below need `unzip`: `sudo apt install unzip`, `sudo dnf install unzip` or `sudo pacman -S unzip`.
 
 Close the terminal and open a new one afterwards, so it finds `git` and `bun`.
 
