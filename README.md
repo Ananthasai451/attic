@@ -87,6 +87,15 @@ bun run attic put "C:\Users\you\Videos\Goa 2024"
 
 Give it a folder (everything inside it, including subfolders) or single files. On Mac a path looks like `"/Users/you/Movies/Goa 2024"`. Tip: drag the folder onto the terminal window to paste its path.
 
+**Choosing where it goes in Attic:**
+- A folder keeps its own name: the example above is stored as `Goa 2024/…`.
+- To put files inside a folder, add `--folder`. Attic creates it if needed:
+  ```
+  bun run attic put "C:\Users\you\Videos\beach.mp4" --folder "Goa 2024"
+  ```
+  stores `Goa 2024/beach.mp4`. Use `/` for folders inside folders: `--folder "Trips/Goa 2024"`.
+- To move a file later without uploading again: `bun run attic mv "Goa 2024/beach.mp4" "Trips/"`. A path ending in `/` moves it into that folder; without the `/` it renames the file.
+
 It asks for your passphrase each time. To type it only once per terminal window:
 - Mac / Linux: `export TS_PASSPHRASE="your passphrase"`
 - Windows: `$env:TS_PASSPHRASE = "your passphrase"`
