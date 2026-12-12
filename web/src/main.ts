@@ -44,7 +44,7 @@ function icon(id: string, cls = "i") {
   return svg;
 }
 
-type Ask = { title: string; hint: string; label: string; action: string; busy: string; back?: boolean; type?: string; autocomplete?: string; numeric?: boolean };
+type Ask = { title: string; hint: string; label: string; action: string; busy: string; back?: boolean; placeholder?: string; type?: string; autocomplete?: string; numeric?: boolean };
 
 function ask(a: Ask): Promise<string> {
   return new Promise((resolve) => {
@@ -61,6 +61,7 @@ function ask(a: Ask): Promise<string> {
     input.autocomplete = a.autocomplete ?? "off";
     input.inputMode = a.numeric ? "numeric" : "text";
     input.value = "";
+    input.placeholder = a.placeholder ?? "";
     form.hidden = false;
     input.focus();
     form.onsubmit = (e) => {
@@ -75,6 +76,15 @@ function ask(a: Ask): Promise<string> {
 }
 
 $("askBack").onclick = () => location.reload();
+
+function indianPhone(raw: string): string {
+  const d = raw.replace(/[\s().-]/g, "");
+  if (d.startsWith("+")) return d;
+  if (/^\d{10}$/.test(d)) return "+91" + d;
+  if (/^0\d{10}$/.test(d)) return "+91" + d.slice(1);
+  if (/^91\d{10}$/.test(d)) return "+" + d;
+  return d;
+}
 
 function idb<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -95,10 +105,10 @@ const client = newClient(localStorage.getItem("session") ?? "");
 await client.connect();
 if (!(await client.checkAuthorization())) {
   await client.start({
-    phoneNumber: () => ask({
-      title: "Sign in with Telegram", hint: "Enter the phone number you use for Telegram, starting with + and your country code.",
-      label: "Phone number", action: "Next", busy: "Sending code…", type: "tel", autocomplete: "tel",
-    }),
+    phoneNumber: async () => indianPhone(await ask({
+      title: "Sign in with Telegram", hint: "Enter the mobile number you use for Telegram. Outside India? Start with + and your country code.",
+      label: "Mobile number", action: "Next", busy: "Sending code…", type: "tel", autocomplete: "tel-national", placeholder: "98765 43210",
+    })),
     phoneCode: () => ask({
       title: "Check Telegram", hint: "Telegram just sent you a code. Open the Telegram app and type the code here.",
       label: "Code", action: "Sign in", busy: "Signing in…", back: true, autocomplete: "one-time-code", numeric: true,
@@ -112,7 +122,7 @@ if (!(await client.checkAuthorization())) {
       const m = e.message;
       status(/CODE_INVALID|CODE_EMPTY/.test(m) ? "That code isn’t right. Try again."
         : /CODE_EXPIRED/.test(m) ? "That code has expired. Reload the page to get a new one."
-        : /PHONE_NUMBER/.test(m) ? "That phone number isn’t right. Start with + and your country code."
+        : /PHONE_NUMBER/.test(m) ? "That number isn’t right. Check it and try again."
         : /PASSWORD/.test(m) ? "That password isn’t right. Try again."
         : /FLOOD/.test(m) ? "Too many tries. Wait a few minutes, then try again."
         : "Something went wrong. Check your internet connection and try again.", true);
