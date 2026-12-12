@@ -1,6 +1,7 @@
 import { Api, utils, type TelegramClient } from "telegram";
 import bigInt from "big-integer";
 import { generateRandomLong } from "telegram/Helpers.js";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { open, rename } from "node:fs/promises";
 import { hostname } from "node:os";
@@ -17,12 +18,40 @@ const MiB = 1048576;
 
 const MIME: Record<string, string> = {
   mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm",
-  mkv: "video/x-matroska", avi: "video/x-msvideo", mts: "video/mp2t", m2ts: "video/mp2t", "3gp": "video/3gpp",
   jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", heif: "image/heif",
 };
 const PLAYABLE = new Set(["mp4", "m4v", "mov", "webm", "jpg", "jpeg", "png", "gif", "webp"]);
 const ext = (p: string) => p.slice(p.lastIndexOf(".") + 1).toLowerCase();
-export const isMedia = (p: string) => ext(p) in MIME;
+const CONVERT = new Set(["mkv", "avi", "mts", "m2ts", "3gp", "vob", "mpg", "mpeg", "wmv", "flv"]);
+export const needsMp4 = (p: string) => CONVERT.has(ext(p));
+export const isMedia = (p: string) => ext(p) in MIME || needsMp4(p);
+export const mp4Name = (name: string) => name.replace(/\.[^./]+$/, "") + ".mp4";
+
+export async function toMp4(srcs: string[]): Promise<string> {
+  const dir = join(CONFIG_DIR, "converted");
+  const stamps = srcs.map((f) => {
+    const { size, mtimeMs } = statSync(f);
+    return [resolve(f), size, mtimeMs];
+  });
+  const id = createHash("sha256").update(JSON.stringify(stamps)).digest("hex").slice(0, 16);
+  const out = join(dir, `${id}.mp4`), tmp = join(dir, `${id}.tmp.mp4`);
+  if (existsSync(out)) return out;
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  log(`converting ${baseName(srcs[0])} to mp4`);
+  let ffmpeg;
+  try {
+    ffmpeg = Bun.spawn(["ffmpeg",
+      "-hide_banner", "-loglevel", "error", "-stats", "-y", "-i", srcs.length > 1 ? `concat:${srcs.join("|")}` : srcs[0],
+      "-vf", "yadif=deint=interlaced", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-map_metadata", "0", tmp,
+    ], { stdio: ["ignore", "inherit", "inherit"] });
+  } catch {
+    throw new Error("ffmpeg is not installed (see the README)");
+  }
+  if (await ffmpeg.exited) throw new Error("ffmpeg could not convert it");
+  await rename(tmp, out);
+  return out;
+}
 
 const bits = {
   from: (b64: string, n: number) => {

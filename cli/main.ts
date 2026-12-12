@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, rmSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { normalizePath } from "@attic/core";
 import { connect, errText, human, initVault, listRecords, log, login, openVault, unlock, type Entry } from "./tg.ts";
-import { getFile, isMedia, putFile, verifyFile } from "./transfer.ts";
+import { getFile, isMedia, mp4Name, needsMp4, putFile, toMp4, verifyFile } from "./transfer.ts";
 import { gc, mv, passwd, rm, shareAdd, shareLs, shareRm } from "./admin.ts";
 
 const USAGE = `attic <command> [options]
@@ -12,7 +12,8 @@ const USAGE = `attic <command> [options]
   login                         log this machine into Telegram
   init                          create a vault (two private channels) and choose its passphrase
   ls                            list photos and videos: short id, size, date, name
-  put <file|dir>...             upload (resumable: run it again after a crash or Ctrl-C)
+  put <file|dir>...             upload (resumable: run it again after a crash or Ctrl-C);
+                                VOB, MPG, AVI, MKV, WMV... are converted to mp4 first (needs ffmpeg)
       --name N                  stored name (one file only; default: the file's name)
       --folder F                store under folder F, e.g. --folder "Goa 2024"
   get <name|id> [dest]          download (resumable)
@@ -56,16 +57,19 @@ function find(entries: Entry[], q: string): Entry {
   throw new Error(hits.length ? `"${q}" matches ${hits.length} items; use more of the id` : `nothing named "${q}" (see \`attic ls\`)`);
 }
 
-function collect(paths: string[]): { src: string; name: string }[] {
+function collect(paths: string[]): { srcs: string[]; name: string }[] {
   const folder = o.folder ? normalizePath(o.folder) + "/" : "";
+  const named = (src: string, name: string) => normalizePath(needsMp4(src) ? mp4Name(name) : name);
   if (o.name && (paths.length !== 1 || statSync(paths[0]).isDirectory())) throw new Error("--name needs exactly one file");
   return paths.flatMap((p) => {
-    if (!statSync(p).isDirectory()) return [{ src: p, name: normalizePath(folder + (o.name ?? basename(p))) }];
-    const root = resolve(p);
-    return readdirSync(root, { recursive: true }).map(String).sort()
-      .map((rel) => join(root, rel))
-      .filter((f) => isMedia(f) && statSync(f).isFile())
-      .map((f) => ({ src: f, name: normalizePath(folder + basename(root) + "/" + relative(root, f).split(sep).join("/")) }));
+    if (!statSync(p).isDirectory()) return [{ srcs: [p], name: named(p, folder + (o.name ?? basename(p))) }];
+    const root = resolve(p), titles = new Map<string, string[]>();
+    for (const f of readdirSync(root, { recursive: true }).map((rel) => join(root, String(rel))).sort()) {
+      if (!isMedia(f) || !statSync(f).isFile() || /(^|[\\/])(VIDEO_TS|VTS_\d+_0)\.VOB$/i.test(f)) continue;
+      const key = f.replace(/(VTS_\d+)_[1-9]\.VOB$/i, "$1.VOB");
+      titles.set(key, [...(titles.get(key) ?? []), f]);
+    }
+    return [...titles].map(([key, srcs]) => ({ srcs, name: named(key, folder + basename(root) + "/" + relative(root, key).split(sep).join("/")) }));
   });
 }
 
@@ -110,9 +114,14 @@ async function main() {
 
   const existing = new Set(entries.map((e) => e.rec.name));
   const bpp = o.bpp === undefined ? undefined : int(o.bpp, 0, 2000);
-  for (const { src, name } of jobs) {
+  for (const { srcs, name } of jobs) {
     if (existing.has(name)) { console.log(`skip ${name}: already in the vault`); continue; }
+    let src = srcs[0];
+    if (needsMp4(src)) {
+      try { src = await toMp4(srcs); } catch (e) { console.log(`skip ${name}: ${errText(e)}`); continue; }
+    }
     await putFile(pool, v, keys, src, name, { inflight, bpp });
+    if (src !== srcs[0]) rmSync(src);
     existing.add(name);
   }
 }
