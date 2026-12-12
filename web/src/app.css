@@ -114,6 +114,15 @@ body.ambient #ambient { opacity: 0.7; }
   transition: border-color 150ms, box-shadow 150ms;
 }
 .sheet input:not([type="checkbox"]):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.35); }
+.field { position: relative; }
+.field:has(.eye:not([hidden])) input { padding-right: 52px; }
+.eye {
+  position: absolute; right: 4px; top: 50%; translate: 0 -50%;
+  display: grid; place-items: center; width: 40px; height: 40px;
+  color: var(--text-2); background: none; border: 0; border-radius: 8px; cursor: pointer;
+  transition: color 150ms, background-color 150ms;
+}
+.eye:hover { color: var(--text); background: var(--hover); }
 .check { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 0; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
 .sheet .btn.primary { width: 100%; min-height: 46px; font-size: 16px; margin-top: 4px; }

@@ -57,7 +57,10 @@ function ask(a: Ask): Promise<string> {
     button.textContent = a.action;
     button.disabled = input.readOnly = false;
     $("askBack").hidden = !a.back;
-    input.type = a.type ?? "text";
+    const secret = a.type === "password";
+    $("askEye").hidden = !secret;
+    if (secret) reveal(false);
+    else input.type = a.type ?? "text";
     input.autocomplete = a.autocomplete ?? "off";
     input.inputMode = a.numeric ? "numeric" : "text";
     input.value = "";
@@ -76,6 +79,18 @@ function ask(a: Ask): Promise<string> {
 }
 
 $("askBack").onclick = () => location.reload();
+
+function reveal(on: boolean) {
+  const eye = $("askEye");
+  $<HTMLInputElement>("askInput").type = on ? "text" : "password";
+  eye.setAttribute("aria-pressed", String(on));
+  eye.setAttribute("aria-label", on ? "Hide what you typed" : "Show what you typed");
+  eye.querySelector("use")!.setAttribute("href", on ? "#i-eye-off" : "#i-eye");
+}
+$("askEye").onclick = () => {
+  reveal($("askEye").getAttribute("aria-pressed") !== "true");
+  $("askInput").focus();
+};
 
 function indianPhone(raw: string): string {
   const d = raw.replace(/[\s().-]/g, "");

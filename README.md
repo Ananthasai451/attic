@@ -132,7 +132,7 @@ bun run attic get 5c787d66
 
 ## 8. Watch in a browser
 
-If someone already hosts Attic for you, open their link, sign in with Telegram once, and enter your passphrase. Tick **Keep me unlocked on this device** so you don't have to type it every time.
+If someone already hosts Attic for you, open their link and sign in with Telegram once: type your 10-digit mobile number (+91 is added for you; outside India, start with + and your country code), then the code Telegram sends you. Then enter your passphrase; the eye button shows what you typed. Tick **Keep me unlocked on this device** so you don't have to type it every time.
 
 To run it on your own computer instead:
 1. Create a file `web/.env.local` with your keys from step 3:
