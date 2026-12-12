@@ -14,7 +14,10 @@ const CACHE = 128;
 const CAP = 4 << 20;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+let slow: ReturnType<typeof setTimeout> | undefined;
 const status = (s: string, error = false) => {
+  clearTimeout(slow);
+  if (s === "Loading…") slow = setTimeout(() => status("This is taking a while. Check your internet connection. Still trying…"), 20_000);
   for (const el of document.querySelectorAll("[data-status]")) {
     el.textContent = s;
     el.classList.toggle("error", error);
@@ -41,7 +44,7 @@ function icon(id: string, cls = "i") {
   return svg;
 }
 
-type Ask = { title: string; hint: string; label: string; action: string; busy: string; type?: string; autocomplete?: string; numeric?: boolean };
+type Ask = { title: string; hint: string; label: string; action: string; busy: string; back?: boolean; type?: string; autocomplete?: string; numeric?: boolean };
 
 function ask(a: Ask): Promise<string> {
   return new Promise((resolve) => {
@@ -53,6 +56,7 @@ function ask(a: Ask): Promise<string> {
     $("askLabel").textContent = a.label;
     button.textContent = a.action;
     button.disabled = input.readOnly = false;
+    $("askBack").hidden = !a.back;
     input.type = a.type ?? "text";
     input.autocomplete = a.autocomplete ?? "off";
     input.inputMode = a.numeric ? "numeric" : "text";
@@ -69,6 +73,8 @@ function ask(a: Ask): Promise<string> {
     };
   });
 }
+
+$("askBack").onclick = () => location.reload();
 
 function idb<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -95,7 +101,7 @@ if (!(await client.checkAuthorization())) {
     }),
     phoneCode: () => ask({
       title: "Check Telegram", hint: "Telegram just sent you a code. Open the Telegram app and type the code here.",
-      label: "Code", action: "Sign in", busy: "Signing in…", autocomplete: "one-time-code", numeric: true,
+      label: "Code", action: "Sign in", busy: "Signing in…", back: true, autocomplete: "one-time-code", numeric: true,
     }),
     password: () => ask({
       title: "Enter your Telegram password", hint: "This is the extra password you set in Telegram’s settings.",
@@ -125,6 +131,7 @@ $("logout").onclick = async () => {
 };
 
 $("ask").hidden = true;
+$("askBack").hidden = true;
 status("Loading…");
 const vault: Vault = await openVault(client, vaultName).catch(async (e) => {
   if (!/not found/.test(errText(e))) throw e;
@@ -343,7 +350,8 @@ function show(e: Entry) {
   $("empty").hidden = true;
   $("player").hidden = false;
   $("content").classList.add("playing");
-  $("videoTitle").textContent = title(e.rec.name);
+  $("videoTitle").textContent = photo.alt = title(e.rec.name);
+  document.title = `${title(e.rec.name)} – Attic`;
   $("videoMeta").textContent = `Added ${day(e.rec.createdAt)} · ${bytes(e.rec.size)}`;
   $("note").hidden = true;
   status("");
@@ -385,9 +393,11 @@ async function play(e: Entry) {
 }
 
 async function download(e: Entry) {
-  show(e);
-  clearScreen();
-  await select(e);
+  if (cur?.rec.fileId !== e.rec.fileId) {
+    show(e);
+    clearScreen();
+    await select(e);
+  }
   const name = baseName(e.rec.name);
   const f = document.createElement("iframe");
   f.hidden = true;
@@ -410,6 +420,7 @@ const span = (cls: string, text: string) => Object.assign(document.createElement
 function renderTree(t: Tree<Entry>, into: HTMLElement) {
   for (const [name, sub] of Object.entries(t.folders).sort(([a], [b]) => a.localeCompare(b))) {
     const d = document.createElement("details"), s = document.createElement("summary");
+    d.open = Object.keys(t.folders).length === 1 && !t.files.length;
     s.append(icon("i-chevron", "i chev"), icon("i-folder", "i folder"), span("name", name));
     d.append(s);
     renderTree(sub, d);
