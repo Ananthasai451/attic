@@ -472,6 +472,17 @@ function renderTree(t: Tree<Entry>, into: HTMLElement) {
   }
 }
 
+document.addEventListener("keydown", (k) => {
+  const t = k.target as HTMLElement;
+  if (k.metaKey || k.ctrlKey || k.altKey || t === video || t.matches("input, textarea")) return;
+  const media = !video.hidden && video.getAttribute("src") ? video : !photo.hidden && photo.getAttribute("src") ? photo : null;
+  if (!media) return;
+  if (k.code === "Space" && media === video) video.paused ? video.play().catch(() => {}) : video.pause();
+  else if (k.code === "KeyF") document.fullscreenElement ? document.exitFullscreen() : media.requestFullscreen().catch(() => {});
+  else return;
+  k.preventDefault();
+});
+
 $("downloadButton").onclick = () => { if (shown) download(shown).catch(failed("save this file")); };
 
 
