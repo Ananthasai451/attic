@@ -7,6 +7,8 @@ import { connect, errText, human, initVault, listRecords, log, login, openVault,
 import { getFile, isMedia, mp4Name, needsMp4, putFile, toMp4, verifyFile } from "./transfer.ts";
 import { gc, mv, passwd, rm, shareAdd, shareLs, shareRm } from "./admin.ts";
 
+process.removeAllListeners("warning");
+
 const USAGE = `attic <command> [options]
 
   login                         log this machine into Telegram

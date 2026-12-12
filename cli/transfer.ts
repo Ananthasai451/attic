@@ -27,15 +27,25 @@ export const needsMp4 = (p: string) => CONVERT.has(ext(p));
 export const isMedia = (p: string) => ext(p) in MIME || needsMp4(p);
 export const mp4Name = (name: string) => name.replace(/\.[^./]+$/, "") + ".mp4";
 
-async function run(cmd: string[], stdout: "pipe" | "inherit") {
+async function run(cmd: string[], onLine: (key: string, info: Record<string, string>) => void = () => {}) {
   let p;
   try {
-    p = Bun.spawn(cmd, { stdio: ["ignore", stdout, "inherit"] });
+    p = Bun.spawn(cmd, { stdio: ["ignore", "pipe", "inherit"] });
   } catch {
     throw new Error("ffmpeg is not installed (see the README)");
   }
-  const out = stdout === "pipe" ? await new Response(p.stdout).text() : "";
-  return { code: await p.exited, out };
+  const info: Record<string, string> = {};
+  let rest = "";
+  for await (const chunk of p.stdout.pipeThrough(new TextDecoderStream())) {
+    const lines = (rest + chunk).split("\n");
+    rest = lines.pop()!;
+    for (const l of lines) {
+      const [k, v] = l.split("=");
+      info[k] = v;
+      onLine(k, info);
+    }
+  }
+  return { code: await p.exited, info };
 }
 
 export async function toMp4(srcs: string[]): Promise<string> {
@@ -49,8 +59,8 @@ export async function toMp4(srcs: string[]): Promise<string> {
   if (existsSync(out)) return out;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const input = srcs.length > 1 ? `concat:${srcs.join("|")}` : srcs[0];
-  const [codec, pix, field] = (await run(["ffprobe", "-v", "error", "-select_streams", "v:0",
-    "-show_entries", "stream=codec_name,pix_fmt,field_order", "-of", "csv=p=0", input], "pipe")).out.trim().split(",");
+  const { info: { codec_name: codec, pix_fmt: pix, field_order: field, duration } } = await run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=codec_name,pix_fmt,field_order:format=duration", "-of", "default=nw=1", input]);
   const encode = (args: string[], pixFmt = "nv12") => ["-vf", "yadif=deint=interlaced", ...args, "-pix_fmt", pixFmt];
   const ways: [string, string[]][] = [
     ...(codec === "h264" && pix === "yuv420p" && /^(progressive|unknown|)$/.test(field ?? "") ? [["copying the picture", ["-c:v", "copy"]] as [string, string[]]] : []),
@@ -63,9 +73,15 @@ export async function toMp4(srcs: string[]): Promise<string> {
     ["processor", encode(["-c:v", "libx264", "-crf", "18", "-preset", "medium"], "yuv420p")],
   ];
   for (const [how, video] of ways) {
-    log(`converting ${baseName(srcs[0])} to mp4 (${how})`);
-    const { code } = await run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-stats", "-y", "-i", input,
-      "-map", "0:v:0", "-map", "0:a:0?", ...video, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-map_metadata", "0", tmp], "inherit");
+    const label = `converting ${baseName(srcs[0])} to mp4 (${how})`;
+    process.stdout.write(`\r\x1b[K${label}`);
+    const { code } = await run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y", "-i", input,
+      "-map", "0:v:0", "-map", "0:a:0?", ...video, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-map_metadata", "0", tmp], (key, info) => {
+      if (key !== "progress") return;
+      const pct = Math.min(100, Number(info.out_time_us) / 1e4 / Number(duration) || 0);
+      process.stdout.write(`\r\x1b[K${`${label}  ${pct.toFixed(0)}%  ${info.speed ?? ""}`.slice(0, (process.stdout.columns || 200) - 1)}`);
+    });
+    process.stdout.write("\n");
     if (code === 0) break;
     if (how === "processor") throw new Error("ffmpeg could not convert it");
   }
