@@ -106,7 +106,7 @@ Give it a folder (everything inside it, including subfolders) or single files. O
   stores `Family/2024/party.mp4`.
 - To move a file later without uploading again: `bun run attic mv "Goa 2024/beach.mp4" "Trips/"`. A path ending in `/` moves it into that folder; without the `/` it renames the file.
 
-**Old video formats** (VOB, MPG, AVI, MKV, WMV, MTS, 3GP, FLV) don't play in browsers, so Attic converts them to MP4 before uploading, at a quality that looks the same. This needs ffmpeg (step 1) and takes a while, roughly as long as the video plays. The files on your computer are not changed. A DVD's `VTS_01_1.VOB`, `VTS_01_2.VOB`, … are joined into one `VTS_01.mp4`. Without ffmpeg, these files are skipped and everything else still uploads.
+**Old video formats** (VOB, MPG, AVI, MKV, WMV, MTS, 3GP, FLV) don't play in browsers, so Attic converts them to MP4 before uploading, at a quality that looks the same. This needs ffmpeg (step 1). It is quick: camcorder files that are already in the right format are only repackaged (seconds), and the rest is converted with your computer's graphics chip when it has one. The files on your computer are not changed. A DVD's `VTS_01_1.VOB`, `VTS_01_2.VOB`, … are joined into one `VTS_01.mp4`. Without ffmpeg, these files are skipped and everything else still uploads.
 
 iPhone `.heic` photos are uploaded as they are, but only Safari shows them. To convert them to `.jpg` first: on Mac `mkdir jpg && sips -s format jpeg -s formatOptions 92 *.heic --out jpg/`; on Windows install ImageMagick (`winget install ImageMagick.ImageMagick`) and run `magick IMG_1234.heic -quality 92 IMG_1234.jpg`.
 

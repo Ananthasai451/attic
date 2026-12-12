@@ -189,7 +189,9 @@ Name defaults to the file's own name; `--folder "Goa 2024"` stores it as `Goa 20
 `mv <name|id> <new path>` renames or moves (edits the record).
 
 1. **Extension check:** the mime type comes from the extension. VOB, MPG, AVI, MKV, WMV, MTS, 3GP and FLV
-   are first converted to H.264/AAC MP4 with the user's own ffmpeg (CRF 18, deinterlaced when needed),
+   are first converted to H.264/AAC MP4 with the user's own ffmpeg: progressive 8-bit H.264 is remuxed
+   (`-c:v copy`); otherwise the GPU encoder (VideoToolbox; NVENC, QSV, AMF on Windows), then libx264 CRF 18,
+   deinterlaced when needed,
    cached in `<config>/converted/` until the upload finishes; a DVD's `VTS_xx_N.VOB` files become one MP4.
    No ffmpeg: those files are skipped. HEIC is uploaded as is, with a warning.
 2. Generate `fileId` (16 random bytes), write resume state (§9).

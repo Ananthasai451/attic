@@ -27,6 +27,17 @@ export const needsMp4 = (p: string) => CONVERT.has(ext(p));
 export const isMedia = (p: string) => ext(p) in MIME || needsMp4(p);
 export const mp4Name = (name: string) => name.replace(/\.[^./]+$/, "") + ".mp4";
 
+async function run(cmd: string[], stdout: "pipe" | "inherit") {
+  let p;
+  try {
+    p = Bun.spawn(cmd, { stdio: ["ignore", stdout, "inherit"] });
+  } catch {
+    throw new Error("ffmpeg is not installed (see the README)");
+  }
+  const out = stdout === "pipe" ? await new Response(p.stdout).text() : "";
+  return { code: await p.exited, out };
+}
+
 export async function toMp4(srcs: string[]): Promise<string> {
   const dir = join(CONFIG_DIR, "converted");
   const stamps = srcs.map((f) => {
@@ -37,18 +48,27 @@ export async function toMp4(srcs: string[]): Promise<string> {
   const out = join(dir, `${id}.mp4`), tmp = join(dir, `${id}.tmp.mp4`);
   if (existsSync(out)) return out;
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  log(`converting ${baseName(srcs[0])} to mp4`);
-  let ffmpeg;
-  try {
-    ffmpeg = Bun.spawn(["ffmpeg",
-      "-hide_banner", "-loglevel", "error", "-stats", "-y", "-i", srcs.length > 1 ? `concat:${srcs.join("|")}` : srcs[0],
-      "-vf", "yadif=deint=interlaced", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
-      "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-map_metadata", "0", tmp,
-    ], { stdio: ["ignore", "inherit", "inherit"] });
-  } catch {
-    throw new Error("ffmpeg is not installed (see the README)");
+  const input = srcs.length > 1 ? `concat:${srcs.join("|")}` : srcs[0];
+  const [codec, pix, field] = (await run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=codec_name,pix_fmt,field_order", "-of", "csv=p=0", input], "pipe")).out.trim().split(",");
+  const encode = (args: string[], pixFmt = "nv12") => ["-vf", "yadif=deint=interlaced", ...args, "-pix_fmt", pixFmt];
+  const ways: [string, string[]][] = [
+    ...(codec === "h264" && pix === "yuv420p" && /^(progressive|unknown|)$/.test(field ?? "") ? [["copying the picture", ["-c:v", "copy"]] as [string, string[]]] : []),
+    ...(process.platform === "darwin" ? [["Mac graphics chip", encode(["-c:v", "h264_videotoolbox", "-q:v", "70"])] as [string, string[]]] : []),
+    ...(process.platform === "win32" ? [
+      ["NVIDIA graphics chip", encode(["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "21", "-b:v", "0"])],
+      ["Intel graphics chip", encode(["-c:v", "h264_qsv", "-global_quality", "21"])],
+      ["AMD graphics chip", encode(["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22"])],
+    ] as [string, string[]][] : []),
+    ["processor", encode(["-c:v", "libx264", "-crf", "18", "-preset", "medium"], "yuv420p")],
+  ];
+  for (const [how, video] of ways) {
+    log(`converting ${baseName(srcs[0])} to mp4 (${how})`);
+    const { code } = await run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-stats", "-y", "-i", input,
+      "-map", "0:v:0", "-map", "0:a:0?", ...video, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-map_metadata", "0", tmp], "inherit");
+    if (code === 0) break;
+    if (how === "processor") throw new Error("ffmpeg could not convert it");
   }
-  if (await ffmpeg.exited) throw new Error("ffmpeg could not convert it");
   await rename(tmp, out);
   return out;
 }
