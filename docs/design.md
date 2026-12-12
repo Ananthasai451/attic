@@ -17,10 +17,7 @@ owner uploads, moves, renames or deletes.
 **Never:** uploading from the browser (laptops only, via CLI); per-folder permissions; other uploaders;
 thumbnails/previews; search.
 
-**Not now:** transcoding.
-
 **Not done** (planned earlier, not in the code):
-- `ffprobe` preflight and `ffmpeg -c copy` remux of files browsers can't play; `put` only warns by extension.
 - Local cache of decrypted index records (fetching only newer messages); every listing reads the whole index.
 - Persistent browser block cache; the cache is in memory only.
 
@@ -191,8 +188,10 @@ Name defaults to the file's own name; `--folder "Goa 2024"` stores it as `Goa 20
 `[<folder>/]<directory name>/<relative path>`. A name already in the vault is skipped.
 `mv <name|id> <new path>` renames or moves (edits the record).
 
-1. **Extension check:** the mime type comes from the extension. Formats a browser may not open
-   (MKV, AVI, MTS, 3GP, HEIC) get a warning and are uploaded anyway. No probing, no remuxing.
+1. **Extension check:** the mime type comes from the extension. VOB, MPG, AVI, MKV, WMV, MTS, 3GP and FLV
+   are first converted to H.264/AAC MP4 with the user's own ffmpeg (CRF 18, deinterlaced when needed),
+   cached in `<config>/converted/` until the upload finishes; a DVD's `VTS_xx_N.VOB` files become one MP4.
+   No ffmpeg: those files are skipped. HEIC is uploaded as is, with a warning.
 2. Generate `fileId` (16 random bytes), write resume state (§9).
 3. **Pipeline:** all blocks still to send, across all parts, go into one queue served by
    **8 connections × 4 in flight** (32 workers). Each worker reads a block from disk → encrypts it →

@@ -41,17 +41,18 @@ function icon(id: string, cls = "i") {
   return svg;
 }
 
-type Ask = { title: string; hint: string; label: string; action: string; type?: string; autocomplete?: string; numeric?: boolean };
+type Ask = { title: string; hint: string; label: string; action: string; busy: string; type?: string; autocomplete?: string; numeric?: boolean };
 
 function ask(a: Ask): Promise<string> {
   return new Promise((resolve) => {
-    const form = $<HTMLFormElement>("ask"), input = $<HTMLInputElement>("askInput");
+    const form = $<HTMLFormElement>("ask"), input = $<HTMLInputElement>("askInput"), button = $<HTMLButtonElement>("askButton");
     $("sheetTitle").textContent = a.title;
     $("sheetHint").textContent = a.hint;
     $("sheetHint").hidden = !a.hint;
     if (!document.querySelector("#sheet .error")) status("");
     $("askLabel").textContent = a.label;
-    $("askButton").textContent = a.action;
+    button.textContent = a.action;
+    button.disabled = input.readOnly = false;
     input.type = a.type ?? "text";
     input.autocomplete = a.autocomplete ?? "off";
     input.inputMode = a.numeric ? "numeric" : "text";
@@ -60,8 +61,10 @@ function ask(a: Ask): Promise<string> {
     input.focus();
     form.onsubmit = (e) => {
       e.preventDefault();
-      if (!input.value.trim()) return;
-      form.hidden = true;
+      if (!input.value.trim() || button.disabled) return;
+      status("");
+      button.textContent = a.busy;
+      button.disabled = input.readOnly = true;
       resolve(input.value.trim());
     };
   });
@@ -88,15 +91,15 @@ if (!(await client.checkAuthorization())) {
   await client.start({
     phoneNumber: () => ask({
       title: "Sign in with Telegram", hint: "Enter the phone number you use for Telegram, starting with + and your country code.",
-      label: "Phone number", action: "Next", type: "tel", autocomplete: "tel",
+      label: "Phone number", action: "Next", busy: "Sending code…", type: "tel", autocomplete: "tel",
     }),
     phoneCode: () => ask({
       title: "Check Telegram", hint: "Telegram just sent you a code. Open the Telegram app and type the code here.",
-      label: "Code", action: "Sign in", autocomplete: "one-time-code", numeric: true,
+      label: "Code", action: "Sign in", busy: "Signing in…", autocomplete: "one-time-code", numeric: true,
     }),
     password: () => ask({
       title: "Enter your Telegram password", hint: "This is the extra password you set in Telegram’s settings.",
-      label: "Password", action: "Sign in", type: "password", autocomplete: "current-password",
+      label: "Password", action: "Sign in", busy: "Signing in…", type: "password", autocomplete: "current-password",
     }),
     onError: (e) => {
       log(`login: ${e.message}`);
@@ -121,6 +124,7 @@ $("logout").onclick = async () => {
   location.reload();
 };
 
+$("ask").hidden = true;
 status("Loading…");
 const vault: Vault = await openVault(client, vaultName).catch(async (e) => {
   if (!/not found/.test(errText(e))) throw e;
@@ -136,9 +140,8 @@ while (!keys) {
   $("remember").hidden = false;
   const pass = await ask({
     title: "Unlock Attic", hint: "Enter the passphrase you chose when you set this up.",
-    label: "Passphrase", action: "Unlock", type: "password", autocomplete: "current-password",
+    label: "Passphrase", action: "Unlock", busy: "Unlocking…", type: "password", autocomplete: "current-password",
   });
-  status("Unlocking…");
   try {
     keys = await deriveKeys(await unlockVault(vault.header, pass));
     if ($<HTMLInputElement>("rememberBox").checked) await idb("readwrite", (s) => s.put(keys!.base, vaultName));
@@ -347,7 +350,7 @@ function show(e: Entry) {
 }
 
 function clearScreen() {
-  video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true;
+  video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true; video.style.removeProperty("--ar");
   URL.revokeObjectURL(photo.src);
   photo.removeAttribute("src"); photo.hidden = true;
   document.body.classList.remove("ambient");
@@ -356,7 +359,7 @@ function clearScreen() {
 async function play(e: Entry) {
   show(e);
   clearScreen();
-  if (isPhoto(e)) status("Loading…");
+  status("Loading…");
   const c = await select(e);
   const n = blockCount(e.rec.size);
   if (isPhoto(e)) {
@@ -368,13 +371,17 @@ async function play(e: Entry) {
   } else {
     for (const b of new Set([0, 1, n - 2, n - 1])) if (b >= 0 && b < n) getBlock(c, b, true);
     const t0 = performance.now();
-    video.addEventListener("loadedmetadata", () => log(`${e.rec.name}: ${video.videoWidth}×${video.videoHeight}, first frame data in ${Math.round(performance.now() - t0)} ms`), { once: true });
+    video.addEventListener("loadedmetadata", () => {
+      if (video.videoWidth) video.style.setProperty("--ar", `${video.videoWidth} / ${video.videoHeight}`);
+      log(`${e.rec.name}: ${video.videoWidth}×${video.videoHeight}, first frame data in ${Math.round(performance.now() - t0)} ms`);
+    }, { once: true });
     const dot = e.rec.name.lastIndexOf(".");
     video.src = `./v/${e.rec.fileId}${dot > 0 ? e.rec.name.slice(dot) : ""}`;
     video.hidden = false;
+    status("");
     video.play().catch(() => {});
   }
-  if (matchMedia("(max-width: 760px)").matches) scrollTo({ top: 0, behavior: "smooth" });
+  if (matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches) scrollTo({ top: 0, behavior: "smooth" });
 }
 
 async function download(e: Entry) {
@@ -413,6 +420,7 @@ function renderTree(t: Tree<Entry>, into: HTMLElement) {
     const b = document.createElement("button");
     b.className = "file";
     b.append(icon(isPhoto(e) ? "i-photo" : "i-film"), span("name", title(name)));
+    b.title = title(name);
     b.onclick = () => play(e).catch(failed(isPhoto(e) ? "open this photo" : "open this video"));
     const dl = document.createElement("button");
     dl.className = "dl";
