@@ -474,12 +474,24 @@ function renderTree(t: Tree<Entry>, into: HTMLElement) {
 
 document.addEventListener("keydown", (k) => {
   const t = k.target as HTMLElement;
-  if (k.metaKey || k.ctrlKey || k.altKey || t === video || t.matches("input, textarea")) return;
+  if (k.metaKey || k.ctrlKey || k.altKey || t.matches("input, textarea") || $("app").hidden) return;
   const media = !video.hidden && video.getAttribute("src") ? video : !photo.hidden && photo.getAttribute("src") ? photo : null;
-  if (!media) return;
-  if (k.code === "Space" && media === video) video.paused ? video.play().catch(() => {}) : video.pause();
-  else if (k.code === "KeyF") document.fullscreenElement ? document.exitFullscreen() : media.requestFullscreen().catch(() => {});
-  else return;
+  const inList = !!t.closest("#list");
+  if (k.code === "ArrowUp" || k.code === "ArrowDown") {
+    const items = [...document.querySelectorAll<HTMLElement>("#list summary, #list .file")].filter((el) => !(el.matches("summary") ? el.parentElement!.parentElement! : el).closest("details:not([open])"));
+    const at = inList ? items.indexOf(t) : items.findIndex((el) => el.closest(".row")?.getAttribute("aria-current") === "true");
+    items[Math.max(0, Math.min(items.length - 1, at < 0 ? 0 : inList ? at + (k.code === "ArrowDown" ? 1 : -1) : at))]?.focus();
+  } else if ((k.code === "ArrowLeft" || k.code === "ArrowRight") && inList) {
+    const folder = t.matches("summary") ? t.parentElement as HTMLDetailsElement : null;
+    if (folder) folder.open = k.code === "ArrowRight";
+    else if (k.code === "ArrowLeft") t.closest("details")?.querySelector<HTMLElement>(":scope > summary")?.focus();
+  } else if ((k.code === "ArrowLeft" || k.code === "ArrowRight") && media === video && t !== video) {
+    video.currentTime += k.code === "ArrowRight" ? 10 : -10;
+  } else if ((k.code === "Space" && t !== video || k.key === "MediaPlayPause") && media === video) {
+    video.paused ? video.play().catch(() => {}) : video.pause();
+  } else if (k.code === "KeyF" && media) {
+    document.fullscreenElement ? document.exitFullscreen() : media.requestFullscreen().catch(() => {});
+  } else return;
   k.preventDefault();
 });
 
