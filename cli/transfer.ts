@@ -111,8 +111,10 @@ function progress(total: number) {
   const draw = () => {
     const s = (performance.now() - t0) / 1000, rate = moved / MiB / Math.max(s, 0.001);
     const eta = rate > 0 ? Math.round((total - done) / MiB / rate) : 0;
-    process.stdout.write(`\r\x1b[K${note}  ${((done / total) * 100).toFixed(1)}%  ${(done / MiB).toFixed(0)}/${(total / MiB).toFixed(0)} MiB` +
-      `  ${rate.toFixed(2)} MB/s  ETA ${Math.floor(eta / 60)}m${String(eta % 60).padStart(2, "0")}s` + (retries ? `  (${retries} retried, last: ${why})` : ""));
+    const line = `${((done / total) * 100).toFixed(1)}%  ${(done / MiB).toFixed(0)}/${(total / MiB).toFixed(0)} MiB` +
+      `  ${rate.toFixed(2)} MB/s  ETA ${Math.floor(eta / 60)}m${String(eta % 60).padStart(2, "0")}s` +
+      (retries ? `  (${retries} retried, last: ${why})` : "") + `  ${note}`;
+    process.stdout.write(`\r\x1b[K${line.slice(0, (process.stdout.columns || 200) - 1)}`);
   };
   redraw = draw;
   return {
@@ -249,7 +251,7 @@ export async function putFile(pool: Pool, v: Vault, keys: Keys, src: string, nam
                 fileId: bigInt(part.tgId), filePart: i * (ENC_BLOCK / PIECE) + h, fileTotalParts: pieces, bytes: piece,
               }));
               if (!ok) throw new Error("saveBigFilePart refused");
-            }, undefined, quiet);
+            }, 60_000, quiet);
           }
           bits.set(m, i);
           part.done = m.toBase64();
